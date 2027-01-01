@@ -1,0 +1,99 @@
+#!/bin/bash
+
+# Start Popz Crawl - tries Docker first, falls back to Python
+
+mkdir -p data
+echo "Checking for Docker..."
+if docker compose version &> /dev/null; then
+    if ! docker info &> /dev/null; then
+        echo "Docker is installed but not running."
+        echo "Start Docker (Docker Desktop on Mac), wait until it is running, then run this again."
+        exit 1
+    fi
+
+    # macOS's AirPlay Receiver already listens on 5000
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        export EXTERNAL_PORT="${EXTERNAL_PORT:-5001}"
+    fi
+    URL="http://localhost:${EXTERNAL_PORT:-5000}"
+
+    echo "Docker found! Starting Popz Crawl with Docker..."
+    docker compose up -d
+
+    # Wait for the service to be ready
+    echo "Waiting for Popz Crawl to start..."
+    sleep 3
+
+    # Check if container is running
+    if docker ps | grep -q popz-crawl; then
+        echo ""
+        echo "================================================================================"
+        echo "Popz Crawl is running!"
+        echo "Opening browser to $URL"
+        echo ""
+        echo "Press Ctrl+C to stop Popz Crawl and exit"
+        echo "DO NOT close this terminal or Popz Crawl will keep running in the background!"
+        echo "================================================================================"
+        echo ""
+
+        # Detect OS and open browser
+        if [[ "$OSTYPE" == "linux-gnu"* ]]; then
+            xdg-open "$URL" 2>/dev/null || sensible-browser "$URL"
+        elif [[ "$OSTYPE" == "darwin"* ]]; then
+            open "$URL"
+        else
+            echo "Please open $URL in your browser"
+        fi
+
+        # Trap Ctrl+C to gracefully shutdown
+        trap 'echo ""; echo "Stopping Popz Crawl..."; docker compose down; exit 0' INT
+
+        # Keep terminal open and show logs
+        echo "Showing live logs (press Ctrl+C to stop):"
+        echo ""
+        docker compose logs -f
+    else
+        echo "Error: Popz Crawl container failed to start"
+        docker compose logs
+        exit 1
+    fi
+else
+    echo "Docker not found. Checking for Python..."
+
+    # Python 3.11+, same as the Docker image
+    if ! command -v python3 &> /dev/null || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+        echo "Python 3.11 or later not found!"
+        echo ""
+        echo "Installation instructions:"
+        echo "  Ubuntu/Debian: sudo apt install python3 python3-venv"
+        echo "  macOS: brew install python"
+        echo "  Or download from: https://www.python.org/downloads/"
+        exit 1
+    fi
+
+    # Own environment: Homebrew and recent Linux Python refuse global pip installs (PEP 668)
+    if [ ! -x .venv/bin/python ]; then
+        echo "Creating a Python environment in .venv..."
+        if ! python3 -m venv .venv; then
+            echo "Could not create the Python environment!"
+            echo "  Ubuntu/Debian: sudo apt install python3-venv"
+            exit 1
+        fi
+    fi
+
+    echo "Installing Python packages from requirements.txt..."
+    if ! .venv/bin/python -m pip install --quiet -r requirements.txt; then
+        echo "Failed to install dependencies!"
+        exit 1
+    fi
+
+    echo "Installing Playwright browser..."
+    if ! .venv/bin/python -m playwright install chromium; then
+        echo "Failed to install the Playwright browser!"
+        exit 1
+    fi
+
+    # main.py picks the port (5001 on macOS) and opens the browser itself
+    echo "Starting Popz Crawl in local mode..."
+    .venv/bin/python main.py -l
+fi
