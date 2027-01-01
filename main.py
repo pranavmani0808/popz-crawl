@@ -1132,6 +1132,27 @@ def crawl_status():
     })
     return jsonify(status_data)
 
+@app.route('/api/requests')
+@login_required
+def crawl_requests():
+    """The crawl's HTTP requests after sequence number `since`, for the
+    Requests tab, with the pace each host is being crawled at"""
+    crawler = get_or_create_crawler()
+    reset, entries, seq, epoch = crawler.request_log.since(
+        request.args.get('since', 0, type=int), request.args.get('epoch', ''))
+    return jsonify({
+        'reset': reset, 'requests': entries, 'seq': seq, 'epoch': epoch,
+        'total': crawler.request_log.total,
+        'pace': crawler.get_pace(),
+    })
+
+@app.route('/api/skipped_urls')
+@login_required
+def skipped_urls():
+    """URLs the crawl found but did not crawl, with the reason"""
+    crawler = get_or_create_crawler()
+    return jsonify({'skipped': crawler.get_skipped_urls(), 'complete': crawler.skipped_complete})
+
 @app.route('/api/visualization_data')
 @login_required
 def visualization_data():

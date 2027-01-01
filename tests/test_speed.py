@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from bs4 import BeautifulSoup
 from src.core.link_manager import LinkManager
 from src.core.rate_limiter import RateLimiter
+from src.core.request_log import RequestLog
 from src.core.seo_extractor import SEOExtractor
 from src.crawler import WebCrawler
 
@@ -24,6 +25,54 @@ started = time.monotonic()
 assert limiter.acquire() and time.monotonic() - started >= 0.19
 limiter.back_off(60)
 assert limiter.acquire(lambda: False) is False, 'a stopped crawl must not wait or get a turn'
+
+# After a refusal the rate climbs back, but not to the rate that was refused;
+# with a maximum, a quick server is sped up and a struggling one is not
+def steady(limiter, seconds, latency):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and limiter.acquire():
+        limiter.answered(latency)
+
+
+refused, fast = RateLimiter(50), RateLimiter(20, 60)
+refused.back_off(0.1)
+threads = [threading.Thread(target=steady, args=args) for args in ((refused, 7, 0.01), (fast, 4.5, 0.01))]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+assert 38 < 1 / refused.min_interval < 43, 1 / refused.min_interval
+assert 1 / fast.min_interval > 50, 1 / fast.min_interval
+steady(fast, 2.5, 2.0)
+assert 1 / fast.min_interval < 50, 'a server slowing down must be eased off'
+
+# Pages go first: image checks get a share, not the whole rate
+shared, turns = RateLimiter(100), []
+end = time.monotonic() + 1
+
+
+def take(background):
+    while shared.acquire(lambda: time.monotonic() < end, background):
+        turns.append(background)
+
+
+threads = [threading.Thread(target=take, args=(background,)) for background in [True] * 6 + [False] * 6]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+assert 0 < turns.count(True) < 0.45 * len(turns), (turns.count(True), len(turns))
+
+# The request log never shows credentials, and resends an entry that changed
+log = RequestLog()
+entry = log.add('http://a.test/', 'GET', 200, 5, {'Cookie': 'id=1', 'X-Api-Key': 'k', 'Accept': '*/*'},
+                {'Set-Cookie': 'id=1', 'Content-Type': 'text/html; charset=utf-8'})
+_, entries, seq, epoch = log.since(0, '')
+assert entries[0]['request_headers'] == {'Cookie': '(hidden)', 'X-Api-Key': '(hidden)', 'Accept': '*/*'}
+assert entries[0]['response_headers']['Set-Cookie'] == '(hidden)' and entries[0]['type'] == 'text/html'
+log.finish(entry, 1234, 9)
+reset, entries, _, _ = log.since(seq, epoch)
+assert not reset and [(e['id'], e['size']) for e in entries] == [(1, 1234)]
 
 
 class Site(http.server.BaseHTTPRequestHandler):

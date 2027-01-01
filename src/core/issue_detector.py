@@ -104,10 +104,17 @@ class IssueDetector:
         self._check_structured_data_issues(result, issues)
         self._check_performance_issues(result, issues)
         self._check_indexability_issues(result, issues)
-        self._check_broken_image_issues(result, issues)
         self._check_security_issues(result, issues)
 
         # Add all detected issues
+        with self.issues_lock:
+            self.detected_issues.extend(issues)
+
+    def detect_broken_images(self, result):
+        """Issues for a page's broken images, which are checked after the page"""
+        issues = []
+        if not self._should_exclude(result.get('url', '')):
+            self._check_broken_image_issues(result, issues)
         with self.issues_lock:
             self.detected_issues.extend(issues)
 
@@ -356,7 +363,7 @@ class IssueDetector:
 
         # Image alt text. Only a missing attribute is a defect;
         # alt="" marks a decorative image and is correct.
-        images = result.get('images', [])
+        images = [img for img in result.get('images', []) if not img.get('found_in')]
         missing = [img for img in images if not has_alt_attribute(img)]
         decorative = [img for img in images
                       if has_alt_attribute(img) and not (img.get('alt') or '').strip()]
@@ -514,7 +521,7 @@ class IssueDetector:
         # Mixed content images
         mixed_imgs = [
             img.get('src', '') for img in (result.get('images') or [])
-            if (img.get('src') or '').startswith('http://')
+            if (img.get('src') or '').startswith('http://') and img.get('found_in') != 'social'
         ]
         if mixed_imgs:
             issues.append({

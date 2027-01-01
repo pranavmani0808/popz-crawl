@@ -3,6 +3,7 @@ import re
 import json
 from urllib.parse import urljoin, urlparse
 from src.core.link_manager import document_base
+from src.core.page_urls import extra_images
 
 from .ngram_analyzer import visible_text, heading_texts
 
@@ -234,6 +235,19 @@ class SEOExtractor:
                     'width': img.get('width', ''),
                     'height': img.get('height', '')
                 })
+
+        # Responsive, lazy-loaded, CSS and social images. 'found_in' sets them
+        # apart: alt text rules apply to <img src> only.
+        seen = {image['src'] for image in result['images']}
+        for raw_url, found_in, alt in extra_images(soup):
+            try:
+                src = urljoin(base_url, raw_url)
+            except ValueError:
+                continue
+            if src not in seen and src.startswith(('http://', 'https://')):
+                seen.add(src)
+                result['images'].append({'src': src, 'alt': alt or '', 'has_alt': alt is not None,
+                                         'width': '', 'height': '', 'found_in': found_in})
 
     @staticmethod
     def extract_link_counts(soup, result, base_domain):

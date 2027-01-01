@@ -1862,6 +1862,94 @@ body {
     margin-top: 4px;
 }
 
+/* Requests and Not Crawled tabs */
+.requests-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.requests-toolbar input,
+.requests-toolbar select {
+    padding: 8px 10px;
+    background: #1e2235;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.requests-toolbar input {
+    width: 260px;
+}
+
+.requests-summary {
+    font-size: 13px;
+    color: #9ca3af;
+}
+
+.requests-split {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.requests-split .table-container {
+    min-width: 0;
+    height: auto;
+}
+
+#requestsTable td {
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#requestsTable tbody tr[tabindex] {
+    cursor: pointer;
+}
+
+#requestsTable tbody tr.selected td {
+    background: rgba(99, 102, 241, 0.25);
+}
+
+.request-details {
+    width: 380px;
+    flex-shrink: 0;
+    overflow: auto;
+    padding: 16px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    color: #e2e8f0;
+}
+
+.request-details h4 {
+    margin: 16px 0 6px;
+    color: #9ca3af;
+}
+
+.request-details dl {
+    display: grid;
+    grid-template-columns: minmax(90px, 35%) 1fr;
+    gap: 4px 10px;
+    margin: 0;
+}
+
+.request-details dt {
+    color: #9ca3af;
+    overflow-wrap: anywhere;
+}
+
+.request-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 .cy-tooltip .status-2xx { background: rgba(16, 185, 129, 0.2); color: #10b981; }
 .cy-tooltip .status-3xx { background: rgba(59, 130, 246, 0.2); color: #3b82f6; }
 .cy-tooltip .status-4xx { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }

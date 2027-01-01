@@ -38,6 +38,8 @@ class JavaScriptRenderer:
         self.pool_lock = threading.Lock()
         # Set by the crawler when archiving: every network response of a page goes to the WARC
         self.archiver = None
+        # Set by the crawler: every network request of a page is listed here
+        self.request_log = None
 
     async def initialize(self):
         """Initialize Playwright browser and page pool"""
@@ -150,6 +152,25 @@ class JavaScriptRenderer:
         hops.reverse()
         return hops
 
+    def _log_response(self, response):
+        """List a browser request in the request log. Never raises: it runs
+        inside Playwright's event handling."""
+        try:
+            request = response.request
+            started = request.timing.get('responseStart', -1)
+            self.request_log.add(
+                response.url, request.method, response.status, started if started >= 0 else None,
+                request.headers, response.headers, purpose=f'Browser: {request.resource_type}')
+        except Exception as e:
+            print(f"Could not log browser request: {e}")
+
+    def _log_failure(self, request):
+        try:
+            self.request_log.add(request.url, request.method, 0, None, request.headers, {},
+                                 purpose=f'Browser: {request.resource_type}', error=request.failure or 'failed')
+        except Exception as e:
+            print(f"Could not log browser request: {e}")
+
     async def render_page(self, url):
         """
         Render a page with JavaScript and return the HTML content
@@ -166,6 +187,7 @@ class JavaScriptRenderer:
         empty_timing = {'response_ms': 0.0, 'render_ms': 0.0}
         captured_responses = []
         capturing = False
+        logging = False
 
         # A plain function: Playwright can't attach its bookkeeping to built-ins like list.append
         def capture(response):
@@ -178,6 +200,10 @@ class JavaScriptRenderer:
             if self.archiver:
                 page.on('response', capture)
                 capturing = True
+            if self.request_log:
+                page.on('response', self._log_response)
+                page.on('requestfailed', self._log_failure)
+                logging = True
 
             # Navigate to the page
             try:
@@ -220,6 +246,9 @@ class JavaScriptRenderer:
             if page:
                 if capturing:
                     page.remove_listener('response', capture)
+                if logging:
+                    page.remove_listener('response', self._log_response)
+                    page.remove_listener('requestfailed', self._log_failure)
                 await self.return_page(page)
 
     async def _archive_responses(self, responses):

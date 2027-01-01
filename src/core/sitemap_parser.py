@@ -1,7 +1,10 @@
 """Sitemap discovery and parsing"""
 import gzip
+import time
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse, urljoin
+
+import requests
 
 
 class SitemapParser:
@@ -74,6 +77,18 @@ class SitemapParser:
 
         return sitemaps
 
+    def _get(self, url):
+        """Fetch a sitemap, trying again once: a passing failure would lose
+        every page only the sitemap lists."""
+        try:
+            response = self.session.get(url, timeout=self.timeout)
+            if response.status_code not in (429, 500, 502, 503, 504):
+                return response
+        except (requests.ConnectionError, requests.Timeout):
+            pass
+        time.sleep(1)
+        return self.session.get(url, timeout=self.timeout)
+
     def _parse_sitemap(self, sitemap_url, depth=1, max_depth=10):
         """
         Parse a sitemap.xml file and extract URLs
@@ -86,7 +101,7 @@ class SitemapParser:
 
         try:
             print(f"Parsing sitemap: {sitemap_url}")
-            response = self.session.get(sitemap_url, timeout=self.timeout)
+            response = self._get(sitemap_url)
 
             if response.status_code != 200:
                 return []

@@ -40,6 +40,22 @@ Each test pins a bug that reached production once:
 One request per page, per-host pacing, `Crawl-delay`, back-off and the size cap,
 against a localhost server. Run `python tests/test_speed.py`.
 
+Also checks that the rate climbs on a quick server and eases off on a slow or
+refusing one, that pages go before image checks, and that the request log hides
+credentials.
+
+## test_coverage.py
+
+Crawls a localhost site whose full contents are known: pages reached through
+links, image maps, frames, pagination, translations, canonicals, redirects, meta
+refresh and sitemaps, and images in every form a page can use. Fails if a page or
+image is missed, or if a URL is skipped without a reason in the Not Crawled tab.
+
+## bench_crawl.py
+
+Measures crawl speed against a synthetic localhost site; prints JSON, never fails.
+Try `--limit 8` for a site that refuses more than 8 requests per second.
+
 ## crawl_harness.py
 
 End-to-end test against a real site. Start Popz Crawl first, then point the

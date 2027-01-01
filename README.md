@@ -11,6 +11,9 @@ A web-based multi-tenant crawler for SEO analysis and website auditing.
 - SEO analysis (titles, meta descriptions, headings, etc.)
 - Link analysis (internal and external links)
 - PageSpeed Insights integration
+- Requests tab: every HTTP request with its status, timing, size and headers
+- Not Crawled tab: each URL that was found but skipped, and why
+- Auto speed: up to 50 requests per second while the site keeps up, slower when it refuses
 - Export formats: CSV, Excel (XLSX), JSON, XML
 - Automated SEO issue detection
 - N-gram analysis

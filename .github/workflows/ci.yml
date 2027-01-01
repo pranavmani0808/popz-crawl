@@ -31,6 +31,9 @@ jobs:
       - name: Run fixture tests
         run: python tests/fixture_tests.py
 
+      - name: Run coverage test
+        run: python tests/test_coverage.py
+
   start-script-linux-python:
     name: start-popz-crawl.sh (Ubuntu, system Python, no Docker)
     runs-on: ubuntu-latest

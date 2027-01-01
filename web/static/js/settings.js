@@ -8,6 +8,7 @@ let defaultSettings = {
     maxDepth: 3,
     maxUrls: 5000000,
     crawlDelay: 0.1,
+    autoSpeed: true,
     followRedirects: true,
     crawlExternalLinks: false,
     archiveWarc: false,
@@ -476,7 +477,7 @@ function collectSettingsFromForm() {
 
     // Collect regular form fields
     const formFields = [
-        'maxDepth', 'maxUrls', 'crawlDelay', 'followRedirects', 'crawlExternalLinks', 'archiveWarc',
+        'maxDepth', 'maxUrls', 'crawlDelay', 'autoSpeed', 'followRedirects', 'crawlExternalLinks', 'archiveWarc',
         'userAgent', 'timeout', 'retries', 'acceptLanguage', 'respectRobotsTxt', 'allowCookies', 'discoverSitemaps', 'enablePageSpeed', 'googleApiKey',
         'includeExtensions', 'excludeExtensions', 'includePatterns', 'excludePatterns', 'maxFileSize', 'crawlImages',
         'enableDuplicationCheck', 'duplicationThreshold',

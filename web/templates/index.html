@@ -233,6 +233,8 @@
                         <button class="tab-btn" onclick="switchTab('directives')">Directives</button>
                         <button class="tab-btn" onclick="switchTab('redirects')">Redirects</button>
                         <button class="tab-btn" onclick="switchTab('issues')">Issues</button>
+                        <button class="tab-btn" onclick="switchTab('requests')">Requests</button>
+                        <button class="tab-btn" onclick="switchTab('skipped')">Not Crawled</button>
                         <button class="tab-btn" onclick="switchTab('extraction')">Custom Extraction</button>
                         <button class="tab-btn" onclick="switchTab('ngrams')">N-Grams</button>
                         <button class="tab-btn" onclick="switchTab('compare')">Compare</button>
@@ -572,6 +574,7 @@
                                             <th>Alt Text</th>
                                             <th>Dimensions</th>
                                             <th>Status</th>
+                                            <th>Used As</th>
                                             <th>Found On</th>
                                         </tr>
                                     </thead>
@@ -614,6 +617,65 @@
                                         </tr>
                                     </thead>
                                     <tbody id="redirectsTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="requests-tab" class="tab-pane">
+                            <div class="requests-toolbar">
+                                <input type="search" id="requestsSearch" placeholder="Filter by URL, type or server" aria-label="Filter requests" oninput="requestsView.render()">
+                                <select id="requestsStatus" aria-label="Filter requests by result" onchange="requestsView.render()">
+                                    <option value="">All results</option>
+                                    <option value="ok">Successful (2xx)</option>
+                                    <option value="redirect">Redirects (3xx)</option>
+                                    <option value="failed">Errors (4xx, 5xx, no answer)</option>
+                                    <option value="refused">Refused as too fast (429, 503)</option>
+                                </select>
+                                <button class="btn btn-secondary" onclick="requestsView.exportCsv()">Export CSV</button>
+                                <span id="requestsSummary" class="requests-summary"></span>
+                            </div>
+                            <div class="requests-split">
+                                <div class="table-container">
+                                    <table class="data-table" id="requestsTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Time</th>
+                                            <th>URL</th>
+                                            <th>Purpose</th>
+                                            <th>Method</th>
+                                            <th>Status</th>
+                                            <th>Type</th>
+                                            <th>Size</th>
+                                            <th>Wait (ms)</th>
+                                            <th>Total (ms)</th>
+                                            <th>HTTP</th>
+                                            <th>Server</th>
+                                            <th>Cache</th>
+                                        </tr>
+                                    </thead>
+                                        <tbody id="requestsTableBody"></tbody>
+                                    </table>
+                                </div>
+                                <aside id="requestDetails" class="request-details" hidden></aside>
+                            </div>
+                        </div>
+
+                        <div id="skipped-tab" class="tab-pane">
+                            <div class="requests-toolbar">
+                                <select id="skippedReason" aria-label="Filter by reason" onchange="skippedView.render()"></select>
+                                <button class="btn btn-secondary" onclick="skippedView.exportCsv()">Export CSV</button>
+                                <span id="skippedSummary" class="requests-summary"></span>
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table" id="skippedTable">
+                                    <thead>
+                                        <tr>
+                                            <th>URL</th>
+                                            <th>Why it was not crawled</th>
+                                            <th>Found on</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="skippedTableBody"></tbody>
                                 </table>
                             </div>
                         </div>
@@ -766,6 +828,14 @@
                         <label for="crawlDelay">Crawl Delay (seconds)</label>
                         <input type="number" id="crawlDelay" value="0.1" min="0" max="60" step="0.1">
                         <span class="setting-help">Delay between requests to the same site (0.1 = 10 per second). A longer Crawl-delay in robots.txt is respected</span>
+                    </div>
+
+                    <div class="setting-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="autoSpeed" checked>
+                            Auto Speed
+                        </label>
+                        <span class="setting-help">Go faster than the crawl delay, up to 50 requests per second, while the site answers quickly, and slow down when it struggles or refuses. Off when the delay is above 0.1 seconds or robots.txt sets one</span>
                     </div>
 
                     <div class="setting-group">
@@ -1351,6 +1421,7 @@
     <script src="/static/js/visualization.js"></script>
     <script src="/static/js/plugin-loader.js"></script>
     <script src="/static/js/app.js"></script>
+    <script src="/static/js/requests.js"></script>
     <script src="/static/js/dashboard.js"></script>
     <script src="/static/js/settings.js"></script>
 </body>

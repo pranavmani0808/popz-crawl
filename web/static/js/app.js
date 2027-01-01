@@ -500,6 +500,8 @@ function clearCrawlData() {
     // Clear issues and reset badge
     window.currentIssues = [];
     updateIssuesTable([]);  // This will also clear the badge
+    requestsView.clear();
+    skippedView.clear();
 
     // Reset issue filter counts
     document.getElementById('issues-all-count').textContent = '(0)';
@@ -596,6 +598,7 @@ function pollCrawlProgress() {
     incrementalPoller.fetchUpdate()
         .then(data => {
             updateCrawlData(data);
+            refreshOpenRequestTab();
 
             // Update bottom status bar based on current state
             if (data.is_running_pagespeed) {
@@ -2149,6 +2152,14 @@ function switchTab(tabName) {
         renderImagesTab();
     }
 
+    if (tabName === 'requests') {
+        requestsView.refresh();
+    }
+
+    if (tabName === 'skipped') {
+        skippedView.refresh();
+    }
+
     if (tabName === 'directives') {
         renderDirectivesTab();
     }
@@ -2410,6 +2421,11 @@ function _searchQuery() {
     return el ? el.value.trim().toLowerCase() : '';
 }
 
+const imageUses = {
+    srcset: 'Responsive size', picture: 'Responsive size', lazy: 'Lazy-loaded', css: 'CSS background',
+    poster: 'Video poster', button: 'Image button', social: 'Social preview'
+};
+
 function renderImagesTab() {
     const tbody = document.getElementById('imagesTabTableBody');
     const summary = document.getElementById('imagesSummary');
@@ -2431,11 +2447,12 @@ function renderImagesTab() {
             if (!src || seen.has(key)) continue;
             seen.add(key);
             const alt = img.alt || '';
-            if (missingOnly && alt.trim() !== '') continue;
+            // Alt text belongs to <img src>, not to CSS or social images
+            if (missingOnly && (alt.trim() !== '' || img.found_in)) continue;
             if (q && !src.toLowerCase().includes(q) && !page.url.toLowerCase().includes(q) && !alt.toLowerCase().includes(q)) continue;
             const dims = (img.width || img.height) ? `${img.width || '?'} x ${img.height || '?'}` : '-';
             const st = statusByUrl.get(src);
-            rows.push({ src, alt, dims, status: st ?? '-', pageUrl: page.url });
+            rows.push({ src, alt, dims, status: st ?? '-', usedAs: imageUses[img.found_in] || 'Image', needsAlt: !img.found_in, pageUrl: page.url });
         }
     }
 
@@ -2445,12 +2462,13 @@ function renderImagesTab() {
         ? display.map(r => `
             <tr>
                 <td style="max-width: 340px; overflow: hidden; text-overflow: ellipsis;">${renderUrlLinkHtml(r.src)}</td>
-                <td>${r.alt ? escapeAttr(r.alt) : '<span style="color:#f59e0b;">Missing alt</span>'}</td>
+                <td>${r.alt ? escapeAttr(r.alt) : r.needsAlt ? '<span style="color:#f59e0b;">Missing alt</span>' : '-'}</td>
                 <td>${escapeAttr(r.dims)}</td>
                 <td>${escapeAttr(String(r.status))}</td>
+                <td>${escapeAttr(r.usedAs)}</td>
                 <td style="max-width: 280px; overflow: hidden; text-overflow: ellipsis;">${renderUrlLinkHtml(r.pageUrl)}</td>
             </tr>`).join('')
-        : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No matching images found</td></tr>';
+        : '<tr><td colspan="6" style="text-align:center;color:#9ca3af;">No matching images found</td></tr>';
 }
 
 function renderDirectivesTab() {

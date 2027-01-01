@@ -27,7 +27,7 @@ class SettingsManager:
         user_settings = [
             'settingsVersion',
             # Crawler tab
-            'maxDepth', 'maxUrls', 'crawlDelay', 'followRedirects', 'crawlExternalLinks',
+            'maxDepth', 'maxUrls', 'crawlDelay', 'autoSpeed', 'followRedirects', 'crawlExternalLinks',
             # Export tab
             'exportFormat', 'exportFields',
             # Issues tab
@@ -85,6 +85,7 @@ class SettingsManager:
             'maxDepth': 3,
             'maxUrls': 5000000,
             'crawlDelay': 0.1,  # 10 requests/s per host; halves on 429
+            'autoSpeed': True,  # above 10/s while the server keeps up
             'followRedirects': True,
             'crawlExternalLinks': False,
             'archiveWarc': False,
@@ -518,6 +519,7 @@ class SettingsManager:
             'max_depth': settings['maxDepth'],
             'max_urls': settings['maxUrls'],
             'delay': settings['crawlDelay'],
+            'auto_speed': bool(settings.get('autoSpeed', True)),
             'follow_redirects': settings['followRedirects'],
             'crawl_external': settings['crawlExternalLinks'],
             'archive_warc': bool(settings.get('archiveWarc', False)),

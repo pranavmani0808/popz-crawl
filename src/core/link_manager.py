@@ -3,6 +3,8 @@ import threading
 from urllib.parse import urljoin, urlparse
 from collections import deque
 
+from src.core.page_urls import extra_images, related_page_urls
+
 
 def document_base(soup, url):
     """The URL relative links on a page resolve against: its <base href> if it
@@ -72,10 +74,15 @@ class LinkManager:
             sources = self.source_pages[target_url] = {}
         sources[source_url] = None
 
-    def _queue_link(self, clean_url, current_url, depth, should_crawl_callback):
-        """Record a link's source page and queue its target if it is new."""
+    def _queue_link(self, clean_url, current_url, depth, should_crawl_callback, is_link=True):
+        """Queue a link's target if it is new, and record its source page.
+
+        Redirect targets, canonicals and the like are not links (is_link
+        False): they must not count as pages linking to the target.
+        """
         with self.urls_lock:
-            self._add_source(clean_url, current_url)
+            if is_link:
+                self._add_source(clean_url, current_url)
             if depth < self._queued_depth.get(clean_url, 0):
                 self._queued_depth[clean_url] = depth
             if (clean_url in self.visited_urls or clean_url in self.all_discovered_urls
@@ -95,7 +102,7 @@ class LinkManager:
         a different URL than the one that was requested.
         """
         resolve_base = document_base(soup, base_url or current_url)
-        links = soup.find_all('a', href=True)
+        links = soup.find_all(['a', 'area'], href=True)
         # Angular apps often navigate with routerLink on buttons and divs, not <a href>
         hrefs = [a['href'] for a in links] + [el['routerlink'] for el in soup.find_all(attrs={'routerlink': True})
                                                if el.name != 'a']
@@ -115,13 +122,19 @@ class LinkManager:
 
             self._queue_link(clean_url, current_url, depth, should_crawl_callback)
 
+        for raw_url in related_page_urls(soup):
+            try:
+                clean_url = normalize_url(urljoin(resolve_base, raw_url))
+            except ValueError:
+                continue
+            self._queue_link(clean_url, current_url, depth, should_crawl_callback, is_link=False)
+
         # Optionally queue images as crawl targets (full download)
         if not include_images:
             return
 
-        imgs = soup.find_all('img', src=True)
-        for img in imgs:
-            src = img.get('src', '').strip()
+        sources = [img['src'].strip() for img in soup.find_all('img', src=True)]
+        for src in sources + [url for url, _, _ in extra_images(soup)]:
             if not src or src.startswith('data:'):
                 continue
 
@@ -149,7 +162,7 @@ class LinkManager:
         """
         candidates = []
         resolve_base = document_base(soup, base_url or source_url)
-        links = soup.find_all('a', href=True)
+        links = soup.find_all(['a', 'area'], href=True)
 
         for link in links:
             href = link['href'].strip()
@@ -205,15 +218,13 @@ class LinkManager:
             except Exception:
                 continue
 
-        # Also collect <img src> as links so broken images are discoverable
-        imgs = soup.find_all('img', src=True)
-        for img in imgs:
-            src = img.get('src', '').strip()
+        # Also collect images as links so broken ones are discoverable
+        images = [(img['src'].strip(), img.get('alt')) for img in soup.find_all('img', src=True)]
+        for src, raw_alt in images + [(url, alt) for url, _, alt in extra_images(soup)]:
             if not src or src.startswith('data:'):
                 continue
 
             # keep "decorative" apart from "no attribute" (issue #95)
-            raw_alt = img.get('alt')
             alt_text = (raw_alt or '').strip()[:100]
             if not alt_text:
                 alt_text = '(decorative)' if raw_alt is not None else '(no alt attribute)'
